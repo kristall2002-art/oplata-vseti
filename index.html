@@ -28,6 +28,13 @@
   <a class="b s" id="here" href="#">Открыть здесь</a>
   <p class="n" id="tip2">Если страница белая: нажмите «⋯» или значок компаса вверху и выберите «Открыть в Safari».</p>
  </div>
+ <div id="and" hidden>
+  <h1>Оплата заказа</h1>
+  <p>Чтобы страница оплаты открылась правильно, откройте её в браузере:</p>
+  <a class="b p" id="ext" href="#">Открыть оплату в браузере</a>
+  <a class="b s" id="here2" href="#">Открыть здесь</a>
+  <p class="n">Если страница белая: нажмите «⋮» вверху и выберите «Открыть в браузере».</p>
+ </div>
  <div id="bad" hidden>
   <h1>Ссылка устарела</h1>
   <p>Вернитесь туда, где оформляли заказ, и нажмите «Оплатить» ещё раз.</p>
@@ -43,7 +50,24 @@
   }
   var ua = navigator.userAgent || "";
   var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!ios) { location.replace(u); return; }
+  if (!ios) {
+    // Android: во встроенном окне Telegram, MAX и других приложений оплату открывает внешний браузер (intent://
+    // с запасным адресом), в обычном браузере — сразу ЮKassa. Встроенное окно Telegram прячет «wv» в userAgent,
+    // но в нём нет своего navigator.share (Telegram ставит замену позже, когда страница уже видна).
+    var brands = ((navigator.userAgentData || {}).brands || []).map(function (b) { return b.brand; }).join(",");
+    var inapp = /Android/i.test(ua) && (/; wv\)|Telegram|OneMe|\bMAX\b|VKClient|Instagram|FBAN|FBAV|FB_IAB/i.test(ua) ||
+      /Android WebView/.test(brands) || !!(window.TelegramWebviewProxy || window.TelegramWebview || window.__tg__webview_set) ||
+      !navigator.share);
+    if (!inapp) { location.replace(u); return; }
+    var intent = "intent://" + u.slice(8) + "#Intent;scheme=https;action=android.intent.action.VIEW;" +
+      "category=android.intent.category.BROWSABLE;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+    document.getElementById("ext").href = intent;
+    document.getElementById("here2").href = u;
+    document.getElementById("go").hidden = true;
+    document.getElementById("and").hidden = false;
+    setTimeout(function () { location.href = intent; }, 300);
+    return;
+  }
   var safariLike = /Version\/[\d.]+.*Mobile\/\S+ Safari\//.test(ua) &&
     !/CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS|Telegram|OneMe|MAX|FBAN|FBAV|Instagram|VKClient/.test(ua) &&
     !window.TelegramWebviewProxy;
